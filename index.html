@@ -780,9 +780,10 @@
     const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpucWdpZ3FkbWhzYnBncHJzanB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MTUzMTQsImV4cCI6MjExMjE5MTMxNH0.D435kQd2HoN6WgHsKSKNlPvHbBQfUOvqUqhKg3xoVEU';
 
     function getSbConfig() {
+      const savedKey = localStorage.getItem('ecard_sb_key');
       return {
-        url: localStorage.getItem('ecard_sb_url') || DEFAULT_SB_URL,
-        key: localStorage.getItem('ecard_sb_key') || DEFAULT_SB_KEY
+        url: DEFAULT_SB_URL,
+        key: (savedKey && savedKey.startsWith('eyJ')) ? savedKey : DEFAULT_SB_KEY
       };
     }
 
