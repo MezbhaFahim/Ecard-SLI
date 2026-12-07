@@ -814,7 +814,6 @@
         method: 'POST',
         headers: {
           'apikey': key,
-          'Authorization': `Bearer ${key}`,
           'Content-Type': file.type || 'application/octet-stream'
         },
         body: file
@@ -832,7 +831,6 @@
         method: 'POST',
         headers: {
           'apikey': key,
-          'Authorization': `Bearer ${key}`,
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
@@ -849,8 +847,7 @@
       await fetch(`${url}/rest/v1/card_configs?id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: {
-          'apikey': key,
-          'Authorization': `Bearer ${key}`
+          'apikey': key
         }
       });
     }
@@ -860,7 +857,7 @@
       if (!url || !key || IS_SHAREPOINT) return;
       try {
         const res = await fetch(`${url}/rest/v1/card_configs?select=id,title,config_json&order=created_at.desc`, {
-          headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
+          headers: { 'apikey': key }
         });
         if (!res.ok) return;
         const rows = await res.json();
