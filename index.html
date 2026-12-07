@@ -556,6 +556,9 @@
               <button class="btn btn-primary" style="background: #0f766e;" onclick="downloadCard('jpeg')">
                 Download JPG
               </button>
+              <button class="btn btn-accent" onclick="shareCard()">
+                Share
+              </button>
             </div>
           </div>
 
@@ -1422,6 +1425,62 @@
         link.href = canvas.toDataURL(`image/${format}`, 0.95);
         link.click();
         showToast(`Card downloaded as ${ext.toUpperCase()}!`);
+      };
+      img.src = card.image;
+    }
+
+    function shareCard() {
+      const card = cards[currentIndex];
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 500;
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const stageWidth = document.getElementById('user-card-stage').clientWidth || 600;
+        const scale = canvas.width / stageWidth;
+        const ns = card.nameStyle || { fontFamily: card.fontFamily, color: card.color, size: card.nameSize || 28, maxWidth: card.nameMaxWidth || 70, bold: true, italic: false, underline: false };
+        const rs = card.roleStyle || { fontFamily: card.fontFamily, color: card.color, size: card.roleSize || 18, maxWidth: card.roleMaxWidth || 70, bold: false, italic: false, underline: false };
+
+        const nameText = document.getElementById('input-name').value.trim() || 'Your Name';
+        const roleText = document.getElementById('input-role').value.trim() || 'Your Designation';
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const nameFontSize = Math.round(ns.size * scale);
+        ctx.globalAlpha = (ns.opacity ?? 100) / 100;
+        ctx.fillStyle = ns.color;
+        ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
+        wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
+
+        const roleFontSize = Math.round(rs.size * scale);
+        ctx.globalAlpha = (rs.opacity ?? 100) / 100;
+        ctx.fillStyle = rs.color;
+        ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
+        wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, (card.roleY / 100) * canvas.height, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
+        ctx.globalAlpha = 1;
+
+        canvas.toBlob(async (blob) => {
+          const fileName = `${(card.heading || 'ecard').toLowerCase().replace(/\s+/g, '-')}.png`;
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+              await navigator.share({
+                files: [file],
+                title: card.heading || 'Shanta Life E-Card',
+                text: `${card.heading || 'Greetings'} - Shanta Life Insurance PLC`
+              });
+            } catch (err) {}
+          } else {
+            downloadCard('png');
+            showToast('Card downloaded! Share it on WhatsApp, Facebook or Email.');
+          }
+        }, 'image/png');
       };
       img.src = card.image;
     }
