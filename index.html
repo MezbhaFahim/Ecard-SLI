@@ -819,13 +819,16 @@
         },
         body: file
       });
-      if (!res.ok) throw new Error('Supabase upload failed');
+      if (!res.ok) {
+        const errTxt = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errTxt}`);
+      }
       return `${url}/storage/v1/object/public/card_assets/${safeName}`;
     }
 
     async function sbUpsertConfig(id, title, configObj) {
       const { url, key } = getSbConfig();
-      await fetch(`${url}/rest/v1/card_configs`, {
+      const res = await fetch(`${url}/rest/v1/card_configs`, {
         method: 'POST',
         headers: {
           'apikey': key,
@@ -835,6 +838,10 @@
         },
         body: JSON.stringify({ id, title, config_json: configObj })
       });
+      if (!res.ok) {
+        const errTxt = await res.text();
+        throw new Error(`HTTP ${res.status}: ${errTxt}`);
+      }
     }
 
     async function sbDeleteConfig(id) {
@@ -1443,7 +1450,8 @@
           showToast('Image uploaded to Cloud!');
           return;
         } catch (err) {
-          showToast('Cloud upload failed, using local preview.');
+          console.error(err);
+          showToast('Cloud upload failed: ' + err.message);
         }
       }
 
