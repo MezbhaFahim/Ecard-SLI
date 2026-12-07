@@ -1422,6 +1422,7 @@
     async function handleImageUpload(e) {
       const file = e.target.files[0];
       if (!file) return;
+
       if (IS_SHAREPOINT) {
         try {
           showToast('Uploading image to SharePoint...');
@@ -1433,32 +1434,19 @@
           showToast('SharePoint upload failed, using local preview.');
         }
       }
+
       if (!IS_SHAREPOINT && getSbConfig().url) {
         try {
-          showToast('Uploading font to Cloud...');
-          const fontUrl = await sbUploadFile(file, 'font');
-          const fontFace = new FontFace(fontName, `url(${fontUrl})`);
-          await fontFace.load();
-          document.fonts.add(fontFace);
-
-          customFonts.push({ name: fontName, dataUrl: fontUrl });
-          localStorage.setItem('ecard_custom_fonts_v1', JSON.stringify(customFonts));
-          await sbUpsertConfig('APP_FONTS', 'Custom Fonts', customFonts);
-
-          const select = document.getElementById('admin-font');
-          const opt = document.createElement('option');
-          opt.value = `'${fontName}', sans-serif`;
-          opt.textContent = `${fontName} (Custom)`;
-          select.appendChild(opt);
-          select.value = opt.value;
-          updateActiveStyleFromUI();
-          showToast(`Font "${fontName}" saved to Cloud!`);
+          showToast('Uploading image to Cloud...');
+          adminDraft.image = await sbUploadFile(file, 'card');
+          document.getElementById('admin-card-img').src = adminDraft.image;
+          showToast('Image uploaded to Cloud!');
           return;
         } catch (err) {
-          showToast('Cloud font upload failed.');
-          return;
+          showToast('Cloud upload failed, using local preview.');
         }
       }
+
       const reader = new FileReader();
       reader.onload = (ev) => {
         adminDraft.image = ev.target.result;
