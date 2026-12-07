@@ -777,7 +777,7 @@
 
   <script>
     const DEFAULT_SB_URL = 'https://znqgigqdmhsbpgprsjpw.supabase.co';
-    const DEFAULT_SB_KEY = 'sb_publishable_i7czsaLZWjLmmRSUuJ2fvg_WWQ2aprv';
+    const DEFAULT_SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InpucWdpZ3FkbWhzYnBncHJzanB3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY2MTUzMTQsImV4cCI6MjExMjE5MTMxNH0.D435kQd2HoN6WgHsKSKNlPvHbBQfUOvqUqhKg3xoVEU';
 
     function getSbConfig() {
       return {
@@ -814,6 +814,7 @@
         method: 'POST',
         headers: {
           'apikey': key,
+          'Authorization': `Bearer ${key}`,
           'Content-Type': file.type || 'application/octet-stream'
         },
         body: file
@@ -831,6 +832,7 @@
         method: 'POST',
         headers: {
           'apikey': key,
+          'Authorization': `Bearer ${key}`,
           'Content-Type': 'application/json',
           'Prefer': 'resolution=merge-duplicates'
         },
@@ -847,7 +849,8 @@
       await fetch(`${url}/rest/v1/card_configs?id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE',
         headers: {
-          'apikey': key
+          'apikey': key,
+          'Authorization': `Bearer ${key}`
         }
       });
     }
@@ -857,7 +860,7 @@
       if (!url || !key || IS_SHAREPOINT) return;
       try {
         const res = await fetch(`${url}/rest/v1/card_configs?select=id,title,config_json&order=created_at.desc`, {
-          headers: { 'apikey': key }
+          headers: { 'apikey': key, 'Authorization': `Bearer ${key}` }
         });
         if (!res.ok) return;
         const rows = await res.json();
