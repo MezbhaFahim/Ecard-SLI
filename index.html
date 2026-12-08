@@ -1260,13 +1260,18 @@
       const card = cards[currentIndex];
 
       document.getElementById('user-event-heading').textContent = card.heading || 'E-Card';
-      document.getElementById('user-card-img').src = card.image;
-
       const nameEl = document.getElementById('user-preview-name');
       const roleEl = document.getElementById('user-preview-role');
-
       const ns = card.nameStyle || { fontFamily: card.fontFamily, color: card.color, size: card.nameSize || 28, maxWidth: card.nameMaxWidth || 70, bold: true, italic: false, underline: false };
       const rs = card.roleStyle || { fontFamily: card.fontFamily, color: card.color, size: card.roleSize || 18, maxWidth: card.roleMaxWidth || 70, bold: false, italic: false, underline: false };
+
+      const userImg = document.getElementById('user-card-img');
+      userImg.onload = () => {
+        applyStyleToEl(nameEl, card.nameX, card.nameY, ns);
+        applyStyleToEl(roleEl, card.roleX, card.roleY, rs);
+        preventOverlap();
+      };
+      userImg.src = card.image;
 
       applyStyleToEl(nameEl, card.nameX, card.nameY, ns);
       applyStyleToEl(roleEl, card.roleX, card.roleY, rs);
@@ -1275,11 +1280,37 @@
       renderThumbnails();
     }
 
+    function preventOverlap() {
+      requestAnimationFrame(() => {
+        const stage = document.getElementById('user-card-stage');
+        const nameEl = document.getElementById('user-preview-name');
+        const roleEl = document.getElementById('user-preview-role');
+        if (!stage || !nameEl || !roleEl) return;
+
+        const stageRect = stage.getBoundingClientRect();
+        if (!stageRect.height) return;
+        const nRect = nameEl.getBoundingClientRect();
+        const rRect = roleEl.getBoundingClientRect();
+
+        if (nRect.bottom + 6 > rRect.top) {
+          const overlapPx = (nRect.bottom + 8) - rRect.top;
+          const currentTopPct = parseFloat(roleEl.style.top) || 70;
+          const extraPct = (overlapPx / stageRect.height) * 100;
+          roleEl.style.top = Math.min(96, currentTopPct + extraPct) + '%';
+        }
+      });
+    }
+
     function updateUserPreview() {
       const nameVal = document.getElementById('input-name').value.trim() || 'Your Name';
       const roleVal = document.getElementById('input-role').value.trim() || 'Your Designation';
       document.getElementById('user-preview-name').textContent = nameVal;
       document.getElementById('user-preview-role').textContent = roleVal;
+      const card = cards[currentIndex];
+      if (card) {
+        document.getElementById('user-preview-role').style.top = card.roleY + '%';
+        preventOverlap();
+      }
     }
 
     function renderThumbnails() {
@@ -1375,6 +1406,7 @@
           ctx.fillRect(x - w / 2, ly + lineHeight * 0.32, w, Math.max(2, lineHeight * 0.06));
         }
       });
+      return startY + (lines.length - 1) * lineHeight + lineHeight / 2;
     }
 
     function downloadCard(format = 'png') {
@@ -1393,9 +1425,8 @@
         }
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        // Scale font relative to rendered stage width
-        const stageWidth = document.getElementById('user-card-stage').clientWidth || 600;
-        const scale = canvas.width / stageWidth;
+        // Use fixed 600px reference width so mobile and PC downloads are identical
+        const scale = canvas.width / 600;
 
         const ns = card.nameStyle || { fontFamily: card.fontFamily, color: card.color, size: card.nameSize || 28, maxWidth: card.nameMaxWidth || 70, bold: true, italic: false, underline: false };
         const rs = card.roleStyle || { fontFamily: card.fontFamily, color: card.color, size: card.roleSize || 18, maxWidth: card.roleMaxWidth || 70, bold: false, italic: false, underline: false };
@@ -1410,13 +1441,17 @@
         ctx.globalAlpha = (ns.opacity ?? 100) / 100;
         ctx.fillStyle = ns.color;
         ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
-        wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
+        const nameBottomY = wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
 
         const roleFontSize = Math.round(rs.size * scale);
         ctx.globalAlpha = (rs.opacity ?? 100) / 100;
         ctx.fillStyle = rs.color;
         ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
-        wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, (card.roleY / 100) * canvas.height, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
+        let roleY = (card.roleY / 100) * canvas.height;
+        if (nameBottomY + roleFontSize * 0.7 > roleY) {
+          roleY = Math.min(canvas.height - roleFontSize, nameBottomY + roleFontSize * 0.85);
+        }
+        wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, roleY, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
         ctx.globalAlpha = 1;
 
         const ext = format === 'jpeg' ? 'jpg' : 'png';
@@ -1441,8 +1476,7 @@
         canvas.height = img.naturalHeight || 500;
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-        const stageWidth = document.getElementById('user-card-stage').clientWidth || 600;
-        const scale = canvas.width / stageWidth;
+        const scale = canvas.width / 600;
         const ns = card.nameStyle || { fontFamily: card.fontFamily, color: card.color, size: card.nameSize || 28, maxWidth: card.nameMaxWidth || 70, bold: true, italic: false, underline: false };
         const rs = card.roleStyle || { fontFamily: card.fontFamily, color: card.color, size: card.roleSize || 18, maxWidth: card.roleMaxWidth || 70, bold: false, italic: false, underline: false };
 
@@ -1456,13 +1490,17 @@
         ctx.globalAlpha = (ns.opacity ?? 100) / 100;
         ctx.fillStyle = ns.color;
         ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
-        wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
+        const nameBottomY = wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
 
         const roleFontSize = Math.round(rs.size * scale);
         ctx.globalAlpha = (rs.opacity ?? 100) / 100;
         ctx.fillStyle = rs.color;
         ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
-        wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, (card.roleY / 100) * canvas.height, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
+        let roleY = (card.roleY / 100) * canvas.height;
+        if (nameBottomY + roleFontSize * 0.7 > roleY) {
+          roleY = Math.min(canvas.height - roleFontSize, nameBottomY + roleFontSize * 0.85);
+        }
+        wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, roleY, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
         ctx.globalAlpha = 1;
 
         canvas.toBlob(async (blob) => {
