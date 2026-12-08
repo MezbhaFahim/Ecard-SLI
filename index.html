@@ -539,9 +539,10 @@
           </div>
 
           <div class="card-stage" id="user-card-stage">
-            <img id="user-card-img" src="" alt="E-Card Template" />
-            <div id="user-preview-name" class="text-overlay">Your Name</div>
-            <div id="user-preview-role" class="text-overlay">Your Designation</div>
+            <canvas id="user-preview-canvas" style="width: 100%; display: block; height: auto;"></canvas>
+            <img id="user-card-img" src="" alt="E-Card Template" style="display: none;" />
+            <div id="user-preview-name" class="text-overlay" style="display: none;">Your Name</div>
+            <div id="user-preview-role" class="text-overlay" style="display: none;">Your Designation</div>
           </div>
 
           <div class="card-actions-bar">
@@ -1253,63 +1254,76 @@
     }
 
     /* ---------------- USER VIEW ---------------- */
+    let cachedUserImg = null;
+    let cachedUserImgSrc = '';
+
     function renderUserView() {
       if (!cards.length) return;
       if (currentIndex >= cards.length) currentIndex = 0;
       const card = cards[currentIndex];
 
       document.getElementById('user-event-heading').textContent = card.heading || 'E-Card';
-      const nameEl = document.getElementById('user-preview-name');
-      const roleEl = document.getElementById('user-preview-role');
+      renderThumbnails();
+
+      if (cachedUserImgSrc === card.image && cachedUserImg && cachedUserImg.complete) {
+        updateUserPreview();
+        return;
+      }
+
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        cachedUserImg = img;
+        cachedUserImgSrc = card.image;
+        updateUserPreview();
+      };
+      img.src = card.image;
+    }
+
+    function drawCardToCanvas(canvas, img, card, nameText, roleText, bgWhite = false) {
+      const ctx = canvas.getContext('2d');
+      canvas.width = img.naturalWidth || 800;
+      canvas.height = img.naturalHeight || 500;
+      if (bgWhite) {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+      const scale = canvas.width / 600;
       const ns = card.nameStyle || { fontFamily: card.fontFamily, color: card.color, size: card.nameSize || 28, maxWidth: card.nameMaxWidth || 70, bold: true, italic: false, underline: false };
       const rs = card.roleStyle || { fontFamily: card.fontFamily, color: card.color, size: card.roleSize || 18, maxWidth: card.roleMaxWidth || 70, bold: false, italic: false, underline: false };
 
-      const userImg = document.getElementById('user-card-img');
-      userImg.onload = () => {
-        applyStyleToEl(nameEl, card.nameX, card.nameY, ns);
-        applyStyleToEl(roleEl, card.roleX, card.roleY, rs);
-        preventOverlap();
-      };
-      userImg.src = card.image;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
 
-      applyStyleToEl(nameEl, card.nameX, card.nameY, ns);
-      applyStyleToEl(roleEl, card.roleX, card.roleY, rs);
+      const nameFontSize = Math.round(ns.size * scale);
+      ctx.globalAlpha = (ns.opacity ?? 100) / 100;
+      ctx.fillStyle = ns.color;
+      ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
+      applyCanvasEffect(ctx, ns, scale);
+      const nameBottomY = wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
 
-      updateUserPreview();
-      renderThumbnails();
-    }
-
-    function preventOverlap() {
-      requestAnimationFrame(() => {
-        const stage = document.getElementById('user-card-stage');
-        const nameEl = document.getElementById('user-preview-name');
-        const roleEl = document.getElementById('user-preview-role');
-        if (!stage || !nameEl || !roleEl) return;
-
-        const stageRect = stage.getBoundingClientRect();
-        if (!stageRect.height) return;
-        const nRect = nameEl.getBoundingClientRect();
-        const rRect = roleEl.getBoundingClientRect();
-
-        if (nRect.bottom + 6 > rRect.top) {
-          const overlapPx = (nRect.bottom + 8) - rRect.top;
-          const currentTopPct = parseFloat(roleEl.style.top) || 70;
-          const extraPct = (overlapPx / stageRect.height) * 100;
-          roleEl.style.top = Math.min(96, currentTopPct + extraPct) + '%';
-        }
-      });
+      const roleFontSize = Math.round(rs.size * scale);
+      ctx.globalAlpha = (rs.opacity ?? 100) / 100;
+      ctx.fillStyle = rs.color;
+      ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
+      applyCanvasEffect(ctx, rs, scale);
+      let roleY = (card.roleY / 100) * canvas.height;
+      if (nameBottomY + roleFontSize * 0.7 > roleY) {
+        roleY = Math.min(canvas.height - roleFontSize, nameBottomY + roleFontSize * 0.85);
+      }
+      wrapText(ctx, roleText, (card.roleX / 100) * canvas.width, roleY, (rs.maxWidth / 100) * canvas.width, roleFontSize * 1.25, rs.underline);
+      ctx.globalAlpha = 1;
     }
 
     function updateUserPreview() {
-      const nameVal = document.getElementById('input-name').value.trim() || 'Your Name';
-      const roleVal = document.getElementById('input-role').value.trim() || 'Your Designation';
-      document.getElementById('user-preview-name').textContent = nameVal;
-      document.getElementById('user-preview-role').textContent = roleVal;
       const card = cards[currentIndex];
-      if (card) {
-        document.getElementById('user-preview-role').style.top = card.roleY + '%';
-        preventOverlap();
-      }
+      if (!card || !cachedUserImg) return;
+      const canvas = document.getElementById('user-preview-canvas');
+      const nameText = document.getElementById('input-name').value.trim() || 'Your Name';
+      const roleText = document.getElementById('input-role').value.trim() || 'Your Designation';
+      drawCardToCanvas(canvas, cachedUserImg, card, nameText, roleText, false);
     }
 
     function renderThumbnails() {
