@@ -231,7 +231,6 @@
       word-break: break-word;
       max-width: 94%;
       box-sizing: border-box;
-      padding: 0 6px;
       text-align: center;
       pointer-events: none;
       line-height: 1.25;
@@ -1409,6 +1408,27 @@
       return startY + (lines.length - 1) * lineHeight + lineHeight / 2;
     }
 
+    function applyCanvasEffect(ctx, st, scale) {
+      const eff = st.effect || 'none';
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 0;
+      if (eff === 'soft-shadow') {
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 6 * scale;
+        ctx.shadowOffsetY = 2 * scale;
+      } else if (eff === 'strong-shadow') {
+        ctx.shadowColor = 'rgba(0,0,0,0.7)';
+        ctx.shadowBlur = 10 * scale;
+        ctx.shadowOffsetX = 2 * scale;
+        ctx.shadowOffsetY = 4 * scale;
+      } else if (eff === 'glow') {
+        ctx.shadowColor = st.color;
+        ctx.shadowBlur = 14 * scale;
+      }
+    }
+
     function downloadCard(format = 'png') {
       const card = cards[currentIndex];
       const canvas = document.createElement('canvas');
@@ -1441,12 +1461,14 @@
         ctx.globalAlpha = (ns.opacity ?? 100) / 100;
         ctx.fillStyle = ns.color;
         ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
+        applyCanvasEffect(ctx, ns, scale);
         const nameBottomY = wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
 
         const roleFontSize = Math.round(rs.size * scale);
         ctx.globalAlpha = (rs.opacity ?? 100) / 100;
         ctx.fillStyle = rs.color;
         ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
+        applyCanvasEffect(ctx, rs, scale);
         let roleY = (card.roleY / 100) * canvas.height;
         if (nameBottomY + roleFontSize * 0.7 > roleY) {
           roleY = Math.min(canvas.height - roleFontSize, nameBottomY + roleFontSize * 0.85);
@@ -1490,12 +1512,14 @@
         ctx.globalAlpha = (ns.opacity ?? 100) / 100;
         ctx.fillStyle = ns.color;
         ctx.font = `${ns.italic ? 'italic ' : ''}${ns.bold ? '700' : '400'} ${nameFontSize}px ${ns.fontFamily}`;
+        applyCanvasEffect(ctx, ns, scale);
         const nameBottomY = wrapText(ctx, nameText, (card.nameX / 100) * canvas.width, (card.nameY / 100) * canvas.height, (ns.maxWidth / 100) * canvas.width, nameFontSize * 1.25, ns.underline);
 
         const roleFontSize = Math.round(rs.size * scale);
         ctx.globalAlpha = (rs.opacity ?? 100) / 100;
         ctx.fillStyle = rs.color;
         ctx.font = `${rs.italic ? 'italic ' : ''}${rs.bold ? '700' : '400'} ${roleFontSize}px ${rs.fontFamily}`;
+        applyCanvasEffect(ctx, rs, scale);
         let roleY = (card.roleY / 100) * canvas.height;
         if (nameBottomY + roleFontSize * 0.7 > roleY) {
           roleY = Math.min(canvas.height - roleFontSize, nameBottomY + roleFontSize * 0.85);
