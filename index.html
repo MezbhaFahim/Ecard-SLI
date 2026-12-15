@@ -1098,7 +1098,18 @@
       }
     }
 
-    function createOrUpdateAdmin() {
+    async function saveAdmins(admins) {
+      localStorage.setItem('ecard_admins_v1', JSON.stringify(admins));
+      if (!IS_SHAREPOINT && getSbConfig().url) {
+        try {
+          await sbUpsertConfig('APP_ADMINS', 'Admin Users', admins);
+        } catch (err) {
+          console.error('Admin sync error:', err);
+        }
+      }
+    }
+
+    async function createOrUpdateAdmin() {
       const u = document.getElementById('new-admin-user').value.trim().toLowerCase().replace(/\s+/g, '');
       const p = document.getElementById('new-admin-pass').value.trim();
       const r = document.getElementById('new-admin-role').value;
@@ -1108,23 +1119,23 @@
       }
       const admins = getAdmins();
       admins[u] = { pass: p, role: r, isMaster: admins[u]?.isMaster || false };
-      localStorage.setItem('ecard_admins_v1', JSON.stringify(admins));
+      await saveAdmins(admins);
       document.getElementById('new-admin-user').value = '';
       document.getElementById('new-admin-pass').value = '';
       renderMasterAdminList();
-      showToast(`Admin "${u}" saved!`);
+      showToast(`Admin "${u}" saved to Cloud!`);
     }
 
-    function deleteAdminUser(u) {
+    async function deleteAdminUser(u) {
       const admins = getAdmins();
       if (admins[u]?.isMaster) return;
       delete admins[u];
-      localStorage.setItem('ecard_admins_v1', JSON.stringify(admins));
+      await saveAdmins(admins);
       renderMasterAdminList();
       showToast(`Admin "${u}" removed.`);
     }
 
-    function resetAdminUserPass(u) {
+    async function resetAdminUserPass(u) {
       const newPass = prompt(`Enter new password for "${u}" (min 4 chars):`);
       if (!newPass || newPass.trim().length < 4) {
         showToast('Password must be at least 4 characters.');
@@ -1133,7 +1144,7 @@
       const admins = getAdmins();
       if (admins[u]) {
         admins[u].pass = newPass.trim();
-        localStorage.setItem('ecard_admins_v1', JSON.stringify(admins));
+        await saveAdmins(admins);
         showToast(`Password reset for "${u}"!`);
       }
     }
@@ -1166,7 +1177,7 @@
       showToast('Logged out.');
     }
 
-    function changeAdminPassword() {
+    async function changeAdminPassword() {
       if (!currentAdminUser) return;
       const curr = document.getElementById('curr-pass').value;
       const next = document.getElementById('new-pass').value.trim();
@@ -1181,7 +1192,7 @@
         return;
       }
       admins[currentAdminUser].pass = next;
-      localStorage.setItem('ecard_admins_v1', JSON.stringify(admins));
+      await saveAdmins(admins);
       document.getElementById('curr-pass').value = '';
       document.getElementById('new-pass').value = '';
       showToast(`Password updated for ${currentAdminUser}!`);
