@@ -574,13 +574,15 @@
           </p>
 
           <div class="form-group">
-            <label for="input-name">Full Name</label>
+            <label for="input-name" id="label-input-name">Full Name</label>
             <input type="text" id="input-name" class="form-control" placeholder="e.g. Mezbha Ul Haq Fahim" oninput="updateUserPreview()" />
+            <small id="lang-hint-name" style="display:none; color:#f26522; font-size:0.78rem; margin-top:4px;"></small>
           </div>
 
           <div class="form-group">
-            <label for="input-role">Designation / Role</label>
+            <label for="input-role" id="label-input-role">Designation / Role</label>
             <input type="text" id="input-role" class="form-control" placeholder="e.g. Senior Software Engineer" oninput="updateUserPreview()" />
+            <small id="lang-hint-role" style="display:none; color:#f26522; font-size:0.78rem; margin-top:4px;"></small>
           </div>
         </div>
       </div>
@@ -627,9 +629,18 @@
             <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.82rem;" onclick="resetAdminForm()">+ New Card</button>
           </div>
 
-          <div class="form-group">
-            <label for="admin-heading">Event / Festival Heading (Shown above card)</label>
-            <input type="text" id="admin-heading" class="form-control" placeholder="e.g. Eid Mubarak 2026" oninput="syncAdminPreview()" />
+          <div class="form-row">
+            <div class="form-group">
+              <label for="admin-heading">Event / Festival Heading</label>
+              <input type="text" id="admin-heading" class="form-control" placeholder="e.g. Eid Mubarak 2026" oninput="syncAdminPreview()" />
+            </div>
+            <div class="form-group">
+              <label for="admin-language">Card Language</label>
+              <select id="admin-language" class="form-control">
+                <option value="en">English</option>
+                <option value="bn">বাংলা (Bangla)</option>
+              </select>
+            </div>
           </div>
 
           <div class="form-row">
@@ -1283,6 +1294,11 @@
       const card = cards[currentIndex];
 
       document.getElementById('user-event-heading').textContent = card.heading || 'E-Card';
+      const isBn = card.language === 'bn';
+      document.getElementById('label-input-name').textContent = isBn ? 'আপনার নাম (বাংলায়)' : 'Full Name';
+      document.getElementById('input-name').placeholder = isBn ? 'আপনার নাম লিখুন (বাংলায়)' : 'e.g. Mezbha Ul Haq Fahim';
+      document.getElementById('label-input-role').textContent = isBn ? 'আপনার পদবী / ডেজিগনেশন (বাংলায়)' : 'Designation / Role';
+      document.getElementById('input-role').placeholder = isBn ? 'আপনার ডেজিগনেশন লিখুন (বাংলায়)' : 'e.g. Senior Software Engineer';
       renderThumbnails();
 
       if (cachedUserImgSrc === card.image && cachedUserImg && cachedUserImg.complete) {
@@ -1339,12 +1355,35 @@
       ctx.globalAlpha = 1;
     }
 
+    function checkLangHint(val, isBn, hintId) {
+      const hintEl = document.getElementById(hintId);
+      if (!hintEl) return;
+      if (!val) { hintEl.style.display = 'none'; return; }
+      const hasBangla = /[\u0980-\u09FF]/.test(val);
+      const hasEnglish = /[a-zA-Z]/.test(val);
+      if (isBn && hasEnglish && !hasBangla) {
+        hintEl.textContent = 'এই কার্ডটি বাংলা ফন্টের—অনুগ্রহ করে বাংলায় লিখুন।';
+        hintEl.style.display = 'block';
+      } else if (!isBn && hasBangla && !hasEnglish) {
+        hintEl.textContent = 'This card uses an English font—please write in English.';
+        hintEl.style.display = 'block';
+      } else {
+        hintEl.style.display = 'none';
+      }
+    }
+
     function updateUserPreview() {
       const card = cards[currentIndex];
       if (!card || !cachedUserImg) return;
+      const isBn = card.language === 'bn';
+      const rawName = document.getElementById('input-name').value.trim();
+      const rawRole = document.getElementById('input-role').value.trim();
+      checkLangHint(rawName, isBn, 'lang-hint-name');
+      checkLangHint(rawRole, isBn, 'lang-hint-role');
+
       const canvas = document.getElementById('user-preview-canvas');
-      const nameText = document.getElementById('input-name').value.trim() || 'Your Name';
-      const roleText = document.getElementById('input-role').value.trim() || 'Your Designation';
+      const nameText = rawName || (isBn ? 'আপনার নাম' : 'Your Name');
+      const roleText = rawRole || (isBn ? 'আপনার পদবী' : 'Your Designation');
       drawCardToCanvas(canvas, cachedUserImg, card, nameText, roleText, false);
     }
 
@@ -1874,6 +1913,7 @@
       document.getElementById('admin-form-title').textContent = 'Create New Card';
       document.getElementById('admin-save-btn').textContent = 'Save Card Template';
       document.getElementById('admin-heading').value = '';
+      document.getElementById('admin-language').value = 'en';
       adminDraft = {
         image: DEFAULT_CARDS[0].image,
         nameX: 50, nameY: 60,
@@ -1893,6 +1933,7 @@
       document.getElementById('admin-save-btn').textContent = 'Update Card Template';
 
       document.getElementById('admin-heading').value = card.heading || '';
+      document.getElementById('admin-language').value = card.language || 'en';
 
       adminDraft = {
         image: card.image,
@@ -1916,6 +1957,7 @@
         id: editingCardId || ('card-' + Date.now()),
         spId: existing ? existing.spId : null,
         heading,
+        language: document.getElementById('admin-language').value || 'en',
         image: adminDraft.image,
         nameX: adminDraft.nameX,
         nameY: adminDraft.nameY,
