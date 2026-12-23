@@ -1288,10 +1288,15 @@
     let cachedUserImg = null;
     let cachedUserImgSrc = '';
 
+    function getVisibleCards() {
+      return cards.filter(c => !c.hidden);
+    }
+
     function renderUserView() {
-      if (!cards.length) return;
-      if (currentIndex >= cards.length) currentIndex = 0;
-      const card = cards[currentIndex];
+      const visible = getVisibleCards();
+      if (!visible.length) return;
+      if (currentIndex >= visible.length) currentIndex = 0;
+      const card = visible[currentIndex];
 
       document.getElementById('user-event-heading').textContent = card.heading || 'E-Card';
       const isBn = card.language === 'bn';
@@ -1373,7 +1378,8 @@
     }
 
     function updateUserPreview() {
-      const card = cards[currentIndex];
+      const visible = getVisibleCards();
+      const card = visible[currentIndex];
       if (!card || !cachedUserImg) return;
       const isBn = card.language === 'bn';
       const rawName = document.getElementById('input-name').value.trim();
@@ -1390,7 +1396,7 @@
     function renderThumbnails() {
       const strip = document.getElementById('user-thumb-strip');
       strip.innerHTML = '';
-      cards.forEach((c, idx) => {
+      getVisibleCards().forEach((c, idx) => {
         const div = document.createElement('div');
         div.className = 'thumb-item' + (idx === currentIndex ? ' active' : '');
         div.onclick = () => { currentIndex = idx; renderUserView(); };
@@ -1400,11 +1406,12 @@
     }
 
     function tryAnotherCard() {
-      if (cards.length <= 1) {
+      const visible = getVisibleCards();
+      if (visible.length <= 1) {
         showToast('Only 1 card available right now.');
         return;
       }
-      currentIndex = (currentIndex + 1) % cards.length;
+      currentIndex = (currentIndex + 1) % visible.length;
       renderUserView();
     }
 
@@ -1472,13 +1479,16 @@
       }
       if (currentLine) lines.push(currentLine);
 
+      const align = ctx.textAlign || 'center';
+      const drawX = align === 'left' ? (x - maxWidth / 2) : align === 'right' ? (x + maxWidth / 2) : x;
       const startY = y - ((lines.length - 1) * lineHeight) / 2;
       lines.forEach((line, idx) => {
         const ly = startY + idx * lineHeight;
-        ctx.fillText(line, x, ly);
+        ctx.fillText(line, drawX, ly);
         if (underline) {
           const w = ctx.measureText(line).width;
-          ctx.fillRect(x - w / 2, ly + lineHeight * 0.32, w, Math.max(2, lineHeight * 0.06));
+          const ux = align === 'left' ? drawX : align === 'right' ? (drawX - w) : (drawX - w / 2);
+          ctx.fillRect(ux, ly + lineHeight * 0.32, w, Math.max(2, lineHeight * 0.06));
         }
       });
       return startY + (lines.length - 1) * lineHeight + lineHeight / 2;
@@ -1506,7 +1516,8 @@
     }
 
     function downloadCard(format = 'png') {
-      const card = cards[currentIndex];
+      const card = getVisibleCards()[currentIndex];
+      if (!card) return;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
 
@@ -1563,7 +1574,8 @@
     }
 
     function shareCard() {
-      const card = cards[currentIndex];
+      const card = getVisibleCards()[currentIndex];
+      if (!card) return;
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
 
@@ -2019,19 +2031,37 @@
       showToast('Card removed.');
     }
 
+    async function toggleCardHidden(id) {
+      const card = cards.find(c => c.id === id);
+      if (!card) return;
+      card.hidden = !card.hidden;
+      if (!IS_SHAREPOINT && getSbConfig().url) {
+        try { await sbUpsertConfig(card.id, card.heading, card); } catch (err) {}
+      }
+      if (IS_SHAREPOINT && card.spId) {
+        try { await spUpsertListItem(card.spId, card.heading, card); } catch (err) {}
+      }
+      localStorage.setItem('ecard_templates_v1', JSON.stringify(cards));
+      renderAdminList();
+      renderUserView();
+      showToast(card.hidden ? 'Card hidden from users.' : 'Card is now visible to users.');
+    }
+
     function renderAdminList() {
       const list = document.getElementById('admin-card-list');
       list.innerHTML = '';
       cards.forEach(c => {
         const div = document.createElement('div');
         div.className = 'admin-card-item';
+        div.style.opacity = c.hidden ? '0.65' : '1';
         div.innerHTML = `
           <img src="${c.image}" alt="${c.heading}">
           <div class="admin-card-meta">
-            <h4>${c.heading}</h4>
-            <div style="display: flex; gap: 8px;">
-              <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="editCard('${c.id}')">Edit</button>
-              <button class="btn btn-danger" style="padding: 6px 12px; font-size: 0.8rem;" onclick="deleteCard('${c.id}')">Delete</button>
+            <h4>${c.heading} ${c.hidden ? '<span style="font-size:0.72rem; color:#dc2626;">(Hidden)</span>' : ''}</h4>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.8rem;" onclick="editCard('${c.id}')">Edit</button>
+              <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.8rem;" onclick="toggleCardHidden('${c.id}')">${c.hidden ? 'Show' : 'Hide'}</button>
+              <button class="btn btn-danger" style="padding: 6px 10px; font-size: 0.8rem;" onclick="deleteCard('${c.id}')">Delete</button>
             </div>
           </div>
         `;
